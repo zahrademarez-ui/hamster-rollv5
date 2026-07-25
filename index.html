@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>🐹 Hamster Bureau Run 3D - Boss Chat 🐱</title>
+  <style>
+    body {
+      margin: 0; overflow: hidden; background: #18181b;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+
+    #ui {
+      position: absolute; top: 15px; left: 15px;
+      color: #1e293b; font-weight: bold; font-size: 16px;
+      background: rgba(255, 255, 255, 0.95); padding: 10px 16px;
+      border-radius: 12px; border: 2px solid #b45309;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3); pointer-events: none; z-index: 10;
+    }
+
+    #jump-hud {
+      position: absolute; top: 15px; right: 15px;
+      background: rgba(255, 255, 255, 0.95); padding: 8px 14px;
+      border-radius: 12px; border: 2px solid #0284c7; font-weight: bold;
+      color: #0369a1; z-index: 10; font-size: 14px;
+    }
+
+    /* HUD Boss Chat */
+    #boss-hud {
+      position: absolute; top: 75px; left: 50%; transform: translateX(-50%);
+      background: rgba(220, 38, 38, 0.9); color: white; padding: 10px 20px;
+      border-radius: 15px; border: 3px solid #7f1d1d; font-weight: bold;
+      font-size: 18px; text-align: center; display: none; z-index: 15;
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.6);
+    }
+
+    #controls-hint {
+      position: absolute; bottom: 15px; width: 100%;
+      text-align: center; color: #ffffff; text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+      font-size: 13px; font-weight: bold; pointer-events: none; z-index: 10;
+    }
+
+    #mobile-jump-btn {
+      position: absolute; bottom: 50px; right: 20px;
+      width: 65px; height: 65px; border-radius: 50%;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: white; border: 3px solid white; font-size: 22px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3); z-index: 12; cursor: pointer;
+    }
+
+    /* Modal / Shop */
+    .modal {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 253, 245, 0.98); border: 3px solid #78350f;
+      backdrop-filter: blur(8px); border-radius: 20px; padding: 18px;
+      text-align: center; color: #451a03; display: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6); width: 88%; max-width: 360px; z-index: 20;
+    }
+
+    .modal h1 { margin: 0 0 5px 0; font-size: 22px; color: #dc2626; }
+
+    .leaderboard {
+      margin: 8px 0; background: #fef3c7; border-radius: 10px;
+      padding: 6px 12px; border: 1px solid #f59e0b; text-align: left;
+    }
+    .leaderboard h3 { margin: 0 0 4px 0; text-align: center; color: #92400e; font-size: 14px; }
+    .leaderboard ol { margin: 0; padding-left: 20px; font-weight: bold; font-size: 13px; }
+
+    .shop-box {
+      margin: 8px 0; background: #ecfdf5; border-radius: 10px;
+      padding: 8px; border: 1px solid #10b981; text-align: left;
+    }
+    .shop-box h3 { margin: 0 0 6px 0; text-align: center; color: #047857; font-size: 14px; }
+    
+    .shop-item {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px; background: white; padding: 6px 10px;
+      border-radius: 8px; border: 1px solid #a7f3d0; font-size: 12px; font-weight: bold;
+    }
+
+    .shop-btn {
+      background: #059669; color: white; border: none; padding: 4px 8px;
+      border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 11px;
+    }
+    .shop-btn:disabled { background: #9ca3af; cursor: not-allowed; }
+
+    .btn {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: white; border: none; padding: 10px 20px; border-radius: 30px;
+      font-weight: bold; font-size: 15px; cursor: pointer;
+      box-shadow: 0 4px 0 #92400e; margin-top: 6px; width: 100%;
+    }
+  </style>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+  <div id="ui">
+    🐹 <span id="scoreText">0</span>m | 🌻 <span id="seedsText">0</span>
+  </div>
+
+  <div id="jump-hud">🦘 Saut : <span id="jumpStatus">PRÊT</span></div>
+
+  <!-- HUD BOSS -->
+  <div id="boss-hud">
+    🐱 BOSS CHAT GEANT !<br>
+    ❤️ Vies du Chat : <span id="bossHealth">3</span>/3 | ⏱️ Temps : <span id="bossTimer">40</span>s
+  </div>
+
+  <div id="controls-hint">👈 Gauche / Droite 👉 | [Espace] pour Sauter 🦘</div>
+  <div id="mobile-jump-btn" onclick="triggerJump()">🦘</div>
+
+  <!-- MODAL GAME OVER ET BOUTIQUE -->
+  <div id="game-over" class="modal">
+    <h1 id="modalTitle">CRASH ! 💥</h1>
+    <p style="margin: 3px 0; font-size: 14px;">Distance : <b style="color:#b45309;"><span id="finalScore">0</span>m</b> | Graines : <b style="color:#d97706;">🌻 <span id="finalSeeds">0</span></b></p>
+
+    <!-- SHOP -->
+    <div class="shop-box">
+      <h3>🛒 BOUTIQUE AMÉLIORATIONS</h3>
+      <div class="shop-item">
+        <span>🧲 Aimant Graines</span>
+        <button id="buyMagnetBtn" class="shop-btn" onclick="buyMagnet()">30 🌻 (Acheter)</button>
+      </div>
+      <div class="shop-item">
+        <span>⚡ Saut Rapide (3s)</span>
+        <button id="buyJumpBtn" class="shop-btn" onclick="buyFastJump()">50 🌻 (Acheter)</button>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div class="leaderboard">
+      <h3>🏆 TOP 5 CLASSEMENT</h3>
+      <ol id="leaderboardList"></ol>
+    </div>
+
+    <button class="btn" onclick="restartGame()">🔄 Relancer la Partie !</button>
+  </div>
+
+  <script>
+    // --- 1. SCÈNE & DÉCOR ---
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xd1d5db, 0.005);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.AmbientLight(0xfff7ed, 0.85);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffedd5, 1.0);
+    sunLight.position.set(20, 40, 20);
+    scene.add(sunLight);
+
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.8 });
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(300, 200), wallMat);
+    backWall.position.set(0, 50, -480); roomGroup.add(backWall);
+
+    const wallL = new THREE.Mesh(new THREE.PlaneGeometry(1000, 200), wallMat);
+    wallL.rotation.y = Math.PI / 2; wallL.position.set(-80, 50, 0); roomGroup.add(wallL);
+
+    const wallR = new THREE.Mesh(new THREE.PlaneGeometry(1000, 200), wallMat);
+    wallR.rotation.y = -Math.PI / 2; wallR.position.set(80, 50, 0); roomGroup.add(wallR);
+
+    const roomFloorMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.5 });
+    const roomFloor = new THREE.Mesh(new THREE.PlaneGeometry(300, 1000), roomFloorMat);
+    roomFloor.rotation.x = -Math.PI / 2; roomFloor.position.y = -6; roomGroup.add(roomFloor);
+
+    // --- PISTE ---
+    const slopeGroup = new THREE.Group();
+    slopeGroup.rotation.x = 0.14;
+    scene.add(slopeGroup);
+
+    const trackWidth = 12;
+    const track = new THREE.Mesh(
+      new THREE.BoxGeometry(trackWidth, 0.8, 1000),
+      new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.3 })
+    );
+    track.position.set(0, -0.4, -450); slopeGroup.add(track);
+
+    // --- HAMSTER ---
+    const playerGroup = new THREE.Group();
+    slopeGroup.add(playerGroup);
+
+    const bubbleMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.0, 32, 32),
+      new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.9, opacity: 1, transparent: true, roughness: 0.05 })
+    );
+    playerGroup.add(bubbleMesh);
+
+    const hamsterGroup = new THREE.Group();
+    const bodyMesh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 20), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+    bodyMesh.scale.set(1, 0.9, 1.1); hamsterGroup.add(bodyMesh);
+    playerGroup.add(hamsterGroup);
+    playerGroup.position.set(0, 1.0, 0);
+
+    // --- 🐱 BOSS CHAT GEANT ---
+    const bossGroup = new THREE.Group();
+    const catHead = new THREE.Mesh(
+      new THREE.SphereGeometry(3.5, 20, 20),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }) // Chat gris sombre
+    );
+    bossGroup.add(catHead);
+
+    // Oreilles du Chat
+    const earGeo = new THREE.ConeGeometry(1.2, 2.0, 4);
+    const earMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    const catEarL = new THREE.Mesh(earGeo, earMat); catEarL.position.set(-2.0, 3.2, 0);
+    const catEarR = new THREE.Mesh(earGeo, earMat); catEarR.position.set(2.0, 3.2, 0);
+    bossGroup.add(catEarL); bossGroup.add(catEarR);
+
+    // Yeux de Chat Fluo
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d });
+    const catEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 10), eyeMat); catEyeL.position.set(-1.2, 0.8, 3.0);
+    const catEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 10), eyeMat); catEyeR.position.set(1.2, 0.8, 3.0);
+    bossGroup.add(catEyeL); bossGroup.add(catEyeR);
+
+    bossGroup.position.set(0, 3.5, -35);
+    bossGroup.visible = false;
+    slopeGroup.add(bossGroup);
+
+    // --- 4. OBSTACLES & POWER-UPS ---
+    function createCheeseRamp() {
+      const g = new THREE.Group();
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0); shape.lineTo(2.5, 0); shape.lineTo(0, 1.5); shape.lineTo(0, 0);
+      const cheese = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(shape, { depth: 2.2, bevelEnabled: false }),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+      );
+      cheese.position.set(-1.1, 0, -1.25); cheese.rotation.y = Math.PI / 2;
+      g.add(cheese); g.isCheeseRamp = true;
+      return g;
+    }
+
+    function createGlueObstacle() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 2.5, 16), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+      g.add(body); g.rotation.z = Math.PI / 2;
+      return g;
+    }
+
+    function createSunflowerSeed() {
+      const seed = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.7, 8), new THREE.MeshStandardMaterial({ color: 0x1c1917 }));
+      seed.rotation.x = Math.PI / 2; return seed;
+    }
+
+    // --- 5. ETATS ET VARIABLES DE JEU ---
+    let baseSpeed = 0.08, gameSpeed = baseSpeed, distance = 0, seedsCount = 0;
+    let isGameOver = false, playerX = 0, playerY = 1.0, verticalVelocity = 0, isGrounded = true;
+
+    // Upgrades
+    let hasMagnet = false;
+    let jumpCooldownMax = 5.0; // Passera à 3.0 avec l'upgrade
+    let canJump = true, jumpCooldownTime = 0;
+
+    // Variables Boss Chat
+    let isBossActive = false;
+    let bossHealth = 3;
+    let bossTimer = 40;
+    let bossTimerInterval = null;
+
+    let obstacles = [];
+    let seeds = [];
+
+    let highScores = [
+      { name: "MaxLeHamster 🥇", score: 500 },
+      { name: "CharlyPaws 🥈", score: 400 },
+      { name: "GraineMan 🥉", score: 350 },
+      { name: "SpeedyRoly", score: 300 },
+      { name: "PtitMuseau", score: 250 }
+    ];
+
+    function spawnObstacle(zPos) {
+      let obs = isBossActive ? createCheeseRamp() : (Math.random() > 0.5 ? createCheeseRamp() : createGlueObstacle());
+      obs.position.set((Math.random() - 0.5) * (trackWidth - 4), 0.8, zPos);
+      slopeGroup.add(obs); obstacles.push(obs);
+    }
+
+    function spawnSeed(zPos) {
+      const s = createSunflowerSeed();
+      s.position.set((Math.random() - 0.5) * (trackWidth - 3), 0.8, zPos);
+      slopeGroup.add(s); seeds.push(s);
+    }
+
+    for (let z = -40; z > -450; z -= 30) {
+      if (Math.random() > 0.4) spawnObstacle(z); else spawnSeed(z);
+    }
+
+    // --- 6. SAUT ET ACHATS SHOP ---
+    let keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.code === 'Space') triggerJump();
+    });
+    window.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
+
+    let touchStartX = 0;
+    window.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; });
+    window.addEventListener('touchmove', (e) => {
+      let dx = (e.touches[0].clientX - touchStartX) * 0.035;
+      playerX += dx; touchStartX = e.touches[0].clientX;
+    });
+
+    function triggerJump() {
+      if (canJump && isGrounded && !isGameOver) {
+        verticalVelocity = 0.28; isGrounded = false; canJump = false;
+        jumpCooldownTime = jumpCooldownMax;
+      }
+    }
+
+    function buyMagnet() {
+      if (seedsCount >= 30 && !hasMagnet) {
+        seedsCount -= 30; hasMagnet = true;
+        document.getElementById('seedsText').innerText = seedsCount;
+        document.getElementById('buyMagnetBtn').innerText = "ACTIVÉ ! 🧲";
+        document.getElementById('buyMagnetBtn').disabled = true;
+      }
+    }
+
+    function buyFastJump() {
+      if (seedsCount >= 50 && jumpCooldownMax > 3.0) {
+        seedsCount -= 50; jumpCooldownMax = 3.0;
+        document.getElementById('seedsText').innerText = seedsCount;
+        document.getElementById('buyJumpBtn').innerText = "ACTIVÉ ! ⚡";
+        document.getElementById('buyJumpBtn').disabled = true;
+      }
+    }
+
+    // --- 7. LOGIQUE BOSS CHAT ---
+    function startBossFight() {
+      isBossActive = true; bossHealth = 3; bossTimer = 40;
+      bossGroup.visible = true;
+      document.getElementById('boss-hud').style.display = 'block';
+      document.getElementById('bossHealth').innerText = bossHealth;
+      document.getElementById('bossTimer').innerText = bossTimer;
+
+      bossTimerInterval = setInterval(() => {
+        if (!isGameOver && isBossActive) {
+          bossTimer--;
+          document.getElementById('bossTimer').innerText = bossTimer;
+          if (bossTimer <= 0) {
+            clearInterval(bossTimerInterval);
+            // PÉNALITÉ : Perte de 20 graines & Réinitialisation à 0m
+            seedsCount = Math.max(0, seedsCount - 20);
+            triggerGameOver("TEMPS ÉCOULÉ ! LE CHAT T'A ATTRAPÉ ! 🐱💥 (-20 Graines)");
+          }
+        }
+      }, 1000);
+    }
+
+    function hitBoss() {
+      bossHealth--;
+      document.getElementById('bossHealth').innerText = bossHealth;
+      // Effet d'attaque
+      bossGroup.position.y += 1.5;
+      setTimeout(() => bossGroup.position.y -= 1.5, 200);
+
+      if (bossHealth <= 0) {
+        isBossActive = false;
+        bossGroup.visible = false;
+        clearInterval(bossTimerInterval);
+        document.getElementById('boss-hud').style.display = 'none';
+        seedsCount += 100; // Super récompense !
+        document.getElementById('seedsText').innerText = seedsCount;
+      }
+    }
+
+    // --- 8. BOUCLE PRINCIPALE ---
+    function animate() {
+      if (!isGameOver) {
+        requestAnimationFrame(animate);
+
+        if (keys['arrowleft'] || keys['q'] || keys['a']) playerX -= 0.18;
+        if (keys['arrowright'] || keys['d']) playerX += 0.18;
+
+        const limit = (trackWidth / 2) - 1.2;
+        playerX = Math.max(-limit, Math.min(limit, playerX));
+
+        let deltaX = playerX - playerGroup.position.x;
+        playerGroup.position.x += deltaX * 0.15;
+        bubbleMesh.rotation.x -= gameSpeed * 0.6;
+
+        // Saut
+        if (!isGrounded) {
+          playerY += verticalVelocity;
+          verticalVelocity -= 0.012;
+
+          // VÉRIFICATION ATTAQUE SUR LE BOSS CHAT 🐱
+          if (isBossActive && playerGroup.position.distanceTo(bossGroup.position) < 4.0) {
+            hitBoss();
+            verticalVelocity = -0.1; // Rebond
+          }
+
+          if (playerY <= 1.0) { playerY = 1.0; isGrounded = true; verticalVelocity = 0; }
+        }
+        playerGroup.position.y = playerY;
+
+        // Cooldown
+        if (!canJump) {
+          jumpCooldownTime -= 0.016;
+          if (jumpCooldownTime <= 0) {
+            canJump = true;
+            document.getElementById('jumpStatus').innerText = "PRÊT";
+            document.getElementById('jumpStatus').style.color = "#0369a1";
+          } else {
+            document.getElementById('jumpStatus').innerText = jumpCooldownTime.toFixed(1) + "s";
+            document.getElementById('jumpStatus').style.color = "#dc2626";
+          }
+        }
+
+        // Avancement & Boss à 1000m
+        gameSpeed += 0.000008;
+        distance += gameSpeed * 1.5;
+        document.getElementById('scoreText').innerText = Math.floor(distance);
+
+        if (distance >= 1000 && !isBossActive && bossHealth === 3) {
+          startBossFight();
+        }
+
+        // Caméra
+        camera.position.set(playerGroup.position.x * 0.3, playerGroup.position.y + 4.0, playerGroup.position.z + 8.5);
+        camera.lookAt(playerGroup.position.x * 0.3, playerGroup.position.y, playerGroup.position.z - 6);
+
+        // Obstacles
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          let obs = obstacles[i];
+          obs.position.z += gameSpeed * 10;
+
+          if (playerGroup.position.distanceTo(obs.position) < 1.5) {
+            if (obs.isCheeseRamp) {
+              verticalVelocity = 0.58; // Tremplin vers le chat !
+              isGrounded = false;
+            } else if (playerY < 1.6) {
+              triggerGameOver("CRASH SUR UN OBSTACLE ! 💥");
+            }
+          }
+
+          if (obs.position.z > 10) {
+            slopeGroup.remove(obs); obstacles.splice(i, 1); spawnObstacle(-450);
+          }
+        }
+
+        // Graines + AIMANT 🧲
+        for (let i = seeds.length - 1; i >= 0; i--) {
+          let s = seeds[i];
+          s.position.z += gameSpeed * 10;
+
+          // Effet Aimant
+          if (hasMagnet && playerGroup.position.distanceTo(s.position) < 8.0) {
+            s.position.x += (playerGroup.position.x - s.position.x) * 0.15;
+            s.position.y += (playerGroup.position.y - s.position.y) * 0.15;
+          }
+
+          if (playerGroup.position.distanceTo(s.position) < 1.3) {
+            slopeGroup.remove(s); seeds.splice(i, 1); seedsCount++;
+            document.getElementById('seedsText').innerText = seedsCount;
+            spawnSeed(-450);
+          } else if (s.position.z > 10) {
+            slopeGroup.remove(s); seeds.splice(i, 1); spawnSeed(-450);
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // --- 9. FIN DE PARTIE ---
+    function triggerGameOver(reasonText) {
+      isGameOver = true;
+      if (bossTimerInterval) clearInterval(bossTimerInterval);
+      document.getElementById('boss-hud').style.display = 'none';
+
+      let finalD = Math.floor(distance);
+      document.getElementById('modalTitle').innerText = reasonText || "CRASH ! 💥";
+      document.getElementById('finalScore').innerText = finalD;
+      document.getElementById('finalSeeds').innerText = seedsCount;
+
+      updateLeaderboard(finalD);
+      document.getElementById('game-over').style.display = 'block';
+    }
+
+    function updateLeaderboard(playerScore) {
+      let list = [...highScores, { name: "TOI 🐹", score: playerScore }];
+      list.sort((a, b) => b.score - a.score);
+      list = list.slice(0, 5);
+
+      const listElement = document.getElementById('leaderboardList');
+      listElement.innerHTML = '';
+      list.forEach(item => {
+        let li = document.createElement('li');
+        li.innerHTML = `${item.name} : <b>${item.score} m</b>`;
+        if (item.name === "TOI 🐹") li.style.color = "#d97706";
+        listElement.appendChild(li);
+      });
+    }
+
+    function restartGame() {
+      obstacles.forEach(o => slopeGroup.remove(o));
+      seeds.forEach(s => slopeGroup.remove(s));
+      obstacles = []; seeds = [];
+
+      playerX = 0; playerY = 1.0; verticalVelocity = 0; isGrounded = true;
+      playerGroup.position.set(0, 1.0, 0);
+
+      gameSpeed = baseSpeed; distance = 0; isGameOver = false; canJump = true;
+      isBossActive = false; bossHealth = 3; bossGroup.visible = false;
+
+      document.getElementById('seedsText').innerText = seedsCount;
+      document.getElementById('game-over').style.display = 'none';
+
+      for (let z = -40; z > -450; z -= 30) {
+        if (Math.random() > 0.4) spawnObstacle(z); else spawnSeed(z);
+      }
+
+      animate();
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
